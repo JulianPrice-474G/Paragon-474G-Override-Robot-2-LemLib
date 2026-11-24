@@ -15,9 +15,9 @@ pros::MotorGroup right_drive({ 4,  5,  6}, pros::MotorGearset::blue);  // PLACEH
 
 constexpr int8_t IMU_PORT = 10;                    // PLACEHOLDER
 
-constexpr float TRACK_WIDTH     = 11.5;            // in, wheel centre to wheel centre - PLACEHOLDER
+constexpr float TRACK_WIDTH     = 10.5;            // in, wheel centre to wheel centre - PLACEHOLDER
 constexpr float DRIVE_WHEEL     = lemlib::Omniwheel::NEW_325;  // PLACEHOLDER
-constexpr float DRIVE_RPM       = 450;             // wheel rpm after gearing - PLACEHOLDER
+constexpr float DRIVE_RPM       = 360;             // wheel rpm after gearing - PLACEHOLDER
 // 2 with all omni wheels, 8 with traction wheels in the middle (LemLib docs).
 constexpr float HORIZONTAL_DRIFT = 2;              // PLACEHOLDER
 
@@ -29,12 +29,12 @@ constexpr float HORIZONTAL_DRIFT = 2;              // PLACEHOLDER
 // Offset = distance from the tracking centre of the robot, in inches:
 //   vertical wheel:   + right of centre, - left of centre
 //   horizontal wheel: + in front of centre, - behind centre
-constexpr bool   USE_VERTICAL_WHEEL   = false;
+constexpr bool   USE_VERTICAL_WHEEL   = true;
 constexpr int8_t VERTICAL_PORT        = 11;        // PLACEHOLDER (negative reverses)
 constexpr float  VERTICAL_WHEEL       = lemlib::Omniwheel::NEW_2;  // PLACEHOLDER
 constexpr float  VERTICAL_OFFSET      = 0;         // PLACEHOLDER
 
-constexpr bool   USE_HORIZONTAL_WHEEL = false;
+constexpr bool   USE_HORIZONTAL_WHEEL = true;
 constexpr int8_t HORIZONTAL_PORT      = 12;        // PLACEHOLDER (negative reverses)
 constexpr float  HORIZONTAL_WHEEL     = lemlib::Omniwheel::NEW_2;  // PLACEHOLDER
 constexpr float  HORIZONTAL_OFFSET    = 0;         // PLACEHOLDER
@@ -61,6 +61,11 @@ pros::Rotation vertical_rot(VERTICAL_PORT);
 pros::Rotation horizontal_rot(HORIZONTAL_PORT);
 lemlib::TrackingWheel vertical_wheel  (&vertical_rot,   VERTICAL_WHEEL,   VERTICAL_OFFSET);
 lemlib::TrackingWheel horizontal_wheel(&horizontal_rot, HORIZONTAL_WHEEL, HORIZONTAL_OFFSET);
+
+// Inches each tracking wheel has rolled since calibrate() - for checking the
+// wheels on the controller's Odom page.  NaN when the wheel is switched off.
+float vertical_wheel_in()   { return USE_VERTICAL_WHEEL   ? vertical_wheel.getDistanceTraveled()   : NAN; }
+float horizontal_wheel_in() { return USE_HORIZONTAL_WHEEL ? horizontal_wheel.getDistanceTraveled() : NAN; }
 
 lemlib::Drivetrain drivetrain(&left_drive, &right_drive, TRACK_WIDTH, DRIVE_WHEEL,
                               DRIVE_RPM, HORIZONTAL_DRIFT);

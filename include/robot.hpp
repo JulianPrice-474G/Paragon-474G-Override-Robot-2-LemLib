@@ -1,4 +1,5 @@
 #pragma once
+#include "main.h"   // PROS + LemLib - main.h includes this file after them
 
 // Everything shared between files: devices, the chassis, autons and the UI.
 // Ports and tuning values live at the top of src/main.cpp.
@@ -16,6 +17,11 @@ extern pros::MotorGroup right_drive;
 extern pros::Imu        imu;
 
 extern lemlib::Chassis  chassis;
+
+// Inches each tracking wheel has rolled since calibrate(); NaN when that
+// wheel's USE_ switch in main.cpp is off.
+float vertical_wheel_in();
+float horizontal_wheel_in();
 
 /////
 // Autons - src/autons.cpp

@@ -338,8 +338,37 @@ const char* pose_text() {
   return buf;
 }
 
-// Zeroes the odometry pose.  Wired to the Reset button in the "pose" popup.
+// Zeroes the odometry pose.  Wired to the Reset button in the "pose" popup
+// and to A on the controller's Odom page.
 static void do_pose_reset() { chassis.setPose(0, 0, 0); }
+
+// ── Controller Odom page - one getter per row, each <= 15 chars ─────────────
+// "x12.3 y-4.0"
+static const char* odom_xy_text() {
+  static char buf[20];
+  lemlib::Pose p = chassis.getPose();
+  snprintf(buf, sizeof(buf), "x%.1f y%.1f", p.x, p.y);
+  return buf;
+}
+
+// "h90.0 IMU ok" - IMU X means it is unplugged or not detected.
+static const char* odom_heading_text() {
+  static char buf[20];
+  snprintf(buf, sizeof(buf), "h%.1f IMU %s", chassis.getPose().theta,
+           imu.is_installed() ? "ok" : "X");
+  return buf;
+}
+
+// "V12.3 H-0.4" - inches each tracking wheel has rolled.  Push the robot
+// forward: V should go up.  Push it right: H should go up.
+static const char* odom_wheels_text() {
+  static char buf[20], v[8], h[8];
+  float vi = vertical_wheel_in(), hi = horizontal_wheel_in();
+  if (std::isfinite(vi)) snprintf(v, sizeof(v), "%.1f", vi); else snprintf(v, sizeof(v), "off");
+  if (std::isfinite(hi)) snprintf(h, sizeof(h), "%.1f", hi); else snprintf(h, sizeof(h), "off");
+  snprintf(buf, sizeof(buf), "V%s H%s", v, h);
+  return buf;
+}
 
 // Drive motor temperatures, hottest of each side - "L45 R47C".
 static const char* ctrl_temps_text() {
@@ -386,8 +415,9 @@ static const char* selected_auton_text() {
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  CONTROLLER MENU
-//    HOME  - robot name + battery.  LEFT/RIGHT -> NAV
-//    NAV   - "Auton Select".        A -> first auton, LEFT/RIGHT -> HOME
+//    HOME  - robot name + battery.  LEFT/RIGHT cycle HOME -> NAV -> ODOM
+//    NAV   - "Auton Select".        A -> first auton
+//    ODOM  - live pose, heading, tracking wheels.  A zeroes the pose
 //    AUTON - one page per slot.     LEFT/RIGHT cycle, A selects, B -> HOME
 //  Keep strings <= 15 chars - the VEX LCD is narrower than the API limit.
 // ══════════════════════════════════════════════════════════════════════════════
@@ -402,6 +432,13 @@ static void _ctrl_nav() {
   CtrlLabel(0, "Auton Select");
   CtrlLabel(1, "(A)enter");
   CtrlLabel(2, "(< >)Nxt pg");
+}
+
+// Live rows - CtrlLabel() on another page cancels them.
+static void _ctrl_odom() {
+  CtrlLive(0, odom_xy_text,      250);
+  CtrlLive(1, odom_heading_text, 250);
+  CtrlLive(2, odom_wheels_text,  250);
 }
 
 static void _ctrl_auton(int idx) {
@@ -424,7 +461,7 @@ static const char* auton_page(int idx) { return _page_names[idx]; }
 
 // Called once per opcontrol loop tick from main.cpp.  Never blocks.
 void handle_ctrl_input() {
-  enum { HOME, NAV, AUTON };
+  enum { HOME, NAV, ODOM, AUTON };
   static int  state       = HOME;
   static int  auton       = 0;      // which auton page, while state == AUTON
   static bool driver_mode = false;
@@ -464,14 +501,31 @@ void handle_ctrl_input() {
   bool a_new     = master.get_digital_new_press(DIGITAL_A);
   bool b_new     = master.get_digital_new_press(DIGITAL_B);
 
+  // HOME, NAV and ODOM form a loop: RIGHT goes forward, LEFT goes back.
+  if (state == HOME || state == NAV || state == ODOM) {
+    int next = state;
+    if (right_new) next = (state == ODOM) ? HOME : state + 1;
+    if (left_new)  next = (state == HOME) ? ODOM : state - 1;
+    if (next != state) {
+      state = next;
+      if      (state == HOME) _ctrl_home();
+      else if (state == NAV)  _ctrl_nav();
+      else                    _ctrl_odom();
+      return;   // one page change per tick - ignore A/B this tick
+    }
+  }
+
   switch (state) {
     case HOME:
-      if (left_new || right_new) { state = NAV; _ctrl_nav(); }
       break;
 
     case NAV:
-      if (left_new || right_new) { state = HOME; _ctrl_home(); }
       if (a_new) { state = AUTON; auton = 0; _ctrl_auton(auton); }
+      break;
+
+    case ODOM:
+      if (a_new) { do_pose_reset(); CtrlRumble("."); }
+      if (b_new) { state = HOME; _ctrl_home(); }
       break;
 
     case AUTON:
